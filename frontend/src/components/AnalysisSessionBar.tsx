@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Database, FileSpreadsheet, GitCompare, PlusCircle, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Database, FileSpreadsheet, GitCompare, PlusCircle, Trash2 } from 'lucide-react';
 import type { AnalysisSessionComparisonResponse, AnalysisSessionSummary } from '../types/finance';
 import { formatInr } from '../lib/format';
 import { ConfirmDialog } from './ConfirmDialog';
+import { Badge } from './ui';
 
 interface AnalysisSessionBarProps {
   sessions: AnalysisSessionSummary[];
@@ -47,41 +48,38 @@ export const AnalysisSessionBar: React.FC<AnalysisSessionBarProps> = ({
   };
 
   return (
-    <div className="border-b border-[#DCE3EE] bg-[#FFFFFF]">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+    <div className="border-b border-white/[0.06] bg-[#101815]/60">
+      <div className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 rounded border border-[#DCE3EE] bg-[#F7F9FC] px-2.5 py-1 font-semibold text-[#0B1F3A]">
+          <span className="inline-flex items-center gap-1.5 font-medium text-[#F1F3EF]">
             {activeSession?.data_source === 'csv_upload' ? (
-              <FileSpreadsheet className="h-3.5 w-3.5 text-[#0F7A55]" />
+              <FileSpreadsheet className="h-3.5 w-3.5 text-[#46C98A]" />
             ) : (
-              <Database className="h-3.5 w-3.5 text-[#0F7A55]" />
+              <Database className="h-3.5 w-3.5 text-[#46C98A]" />
             )}
-            Active Dataset: {activeSession?.session_name || 'Manual Household Ledger'}
+            <span className="truncate max-w-[240px]">
+              {activeSession?.session_name || 'Manual Household Ledger'}
+            </span>
           </span>
-
-          <span className="rounded border border-[#DCE3EE] px-2 py-0.5 text-[11px] font-medium text-[#0B1F3A]">
-            Source: {activeSession?.data_source === 'csv_upload' ? 'CSV Upload' : 'Manual Entry'}
-          </span>
-
+          <Badge tone="muted">
+            {activeSession?.data_source === 'csv_upload' ? 'CSV Upload' : 'Manual'}
+          </Badge>
           {activeSession?.analysis_period && (
-            <span className="rounded border border-[#DCE3EE] px-2 py-0.5 text-[11px] text-[#0B1F3A]/80">
-              Period: {activeSession.analysis_period}
+            <span className="hidden text-[11px] text-[#7A867F] sm:inline">
+              {activeSession.analysis_period}
             </span>
           )}
-
-          <span className="rounded border border-[#DCE3EE] px-2 py-0.5 text-[11px] text-[#0B1F3A]/80">
-            Quality: {activeSession?.data_quality_status || 'clean'}
-          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={onOpenInputHub}
-            className="btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-[#46C98A] transition-colors hover:bg-[#214D36]/60"
           >
             <PlusCircle className="h-3.5 w-3.5" />
-            Add / Upload Financial Data
+            <span className="hidden sm:inline">Add / Upload Data</span>
+            <span className="sm:hidden">Upload</span>
           </button>
 
           <button
@@ -90,73 +88,68 @@ export const AnalysisSessionBar: React.FC<AnalysisSessionBarProps> = ({
               setManageOpen((v) => !v);
               setComparison(null);
             }}
-            className="btn-secondary px-3 py-1.5 text-xs"
+            className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#151E1A] px-2.5 py-1 text-xs font-medium text-[#A5B1AB] transition-colors hover:text-[#F1F3EF]"
           >
-            Datasets & Sessions ({sessions.length})
+            Datasets ({sessions.length})
+            {manageOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
           </button>
         </div>
       </div>
 
       {activeSession?.overlapping_period_warning && (
-        <div className="border-t border-[#DCE3EE] bg-[#F7F9FC] px-4 py-1.5 text-xs text-[#0B1F3A] sm:px-6">
-          <div className="mx-auto max-w-7xl">
-            <strong>Notice:</strong> {activeSession.overlapping_period_warning}
-          </div>
+        <div className="border-t border-[#D7B56D]/20 bg-[#D7B56D]/[0.07] px-4 py-1.5 text-xs text-[#D7B56D] sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-[1380px]">{activeSession.overlapping_period_warning}</div>
         </div>
       )}
 
       {manageOpen && (
-        <div className="border-t border-[#DCE3EE] bg-[#F7F9FC] px-4 py-4 sm:px-6">
-          <div className="mx-auto max-w-7xl space-y-3">
+        <div className="border-t border-white/[0.06] bg-[#0A0F0D] px-4 py-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-[1380px] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-[#0B1F3A]">
-                Analysis Sessions History (Manual & Uploaded CSVs stay strictly separate)
-              </h3>
+              <p className="text-xs font-semibold text-[#F1F3EF]">
+                Analysis Sessions (manual entries and uploaded CSVs stay separate)
+              </p>
               {approvedSessions.length >= 2 && (
                 <button
                   type="button"
                   onClick={handleCompareAll}
-                  className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1 text-xs"
+                  className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
                 >
-                  <GitCompare className="h-3.5 w-3.5 text-[#0F7A55]" />
-                  Compare Approved Sessions
+                  <GitCompare className="h-3.5 w-3.5 text-[#46C98A]" />
+                  Compare Sessions
                 </button>
               )}
             </div>
 
-            {compareErr && (
-              <p className="text-xs text-[#B91C1C]">{compareErr}</p>
-            )}
+            {compareErr && <p className="text-xs text-[#E77F77]">{compareErr}</p>}
 
             <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
               {sessions.map((s) => {
-                const canActivate = s.data_source === 'manual' || s.processing_status === 'approved_and_analyzed';
+                const canActivate =
+                  s.data_source === 'manual' || s.processing_status === 'approved_and_analyzed';
                 return (
                   <div
                     key={s.session_id}
-                    className={`rounded-lg border p-3 ${
-                      s.is_active ? 'border-[#0F7A55] bg-[#FFFFFF]' : 'border-[#DCE3EE] bg-[#FFFFFF]'
+                    className={`rounded-xl border p-3.5 ${
+                      s.is_active
+                        ? 'border-[#10B981]/50 bg-[#151E1A]'
+                        : 'border-white/[0.08] bg-[#151E1A]/70'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-xs font-bold text-[#0B1F3A]">{s.session_name}</p>
-                        <p className="text-[11px] text-[#0B1F3A]/70">
-                          {s.data_source === 'csv_upload' ? 'CSV Upload' : 'Manual Ledger'} · {s.analysis_period || 'No period'}
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-[#F1F3EF]">
+                          {s.session_name}
                         </p>
-                        <p className="text-[11px] text-[#0B1F3A]/65">
-                          Status: {s.processing_status}
-                          {s.row_count ? ` · ${s.row_count} rows` : ''}
+                        <p className="mt-0.5 text-[11px] text-[#A5B1AB]">
+                          {s.data_source === 'csv_upload' ? 'CSV Upload' : 'Manual Ledger'} ·{' '}
+                          {s.analysis_period || 'All dates'}
                         </p>
                       </div>
-                      {s.is_active && (
-                        <span className="rounded bg-[#0F7A55] px-2 py-0.5 text-[10px] font-semibold text-white">
-                          Active
-                        </span>
-                      )}
+                      {s.is_active && <Badge tone="emerald">Active</Badge>}
                     </div>
 
-                    <div className="mt-2.5 flex items-center gap-2">
+                    <div className="mt-3 flex items-center gap-2">
                       {!s.is_active && (
                         <button
                           type="button"
@@ -171,14 +164,14 @@ export const AnalysisSessionBar: React.FC<AnalysisSessionBarProps> = ({
                           }}
                           className="btn-secondary px-2.5 py-1 text-[11px]"
                         >
-                          {canActivate ? 'Switch to Dataset' : 'Pending Approval'}
+                          {canActivate ? 'Switch' : 'Pending Approval'}
                         </button>
                       )}
                       {s.data_source === 'csv_upload' && (
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(s)}
-                          className="inline-flex items-center gap-1 rounded border border-[#DCE3EE] px-2 py-1 text-[11px] font-medium text-[#B91C1C] hover:bg-[#F7F9FC]"
+                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-[#E77F77] hover:bg-[#E77F77]/10"
                         >
                           <Trash2 className="h-3 w-3" />
                           Delete
@@ -191,46 +184,46 @@ export const AnalysisSessionBar: React.FC<AnalysisSessionBarProps> = ({
             </div>
 
             {comparison && (
-              <div className="card-surface p-4 space-y-2">
-                <h4 className="text-xs font-bold text-[#0B1F3A]">Side-by-Side Session Comparison</h4>
-                <p className="text-[11px] text-[#0B1F3A]/70">{comparison.note}</p>
+              <div className="card-surface space-y-2 p-4">
+                <p className="text-xs font-semibold text-[#F1F3EF]">Session Comparison</p>
+                <p className="text-[11px] text-[#A5B1AB]">{comparison.note}</p>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-[#DCE3EE] text-[#0B1F3A]/70">
-                        <th className="py-1.5 pr-3">Session</th>
-                        <th className="py-1.5 pr-3">Source</th>
-                        <th className="py-1.5 pr-3">Period</th>
-                        <th className="py-1.5 pr-3">Income</th>
-                        <th className="py-1.5 pr-3">Expenses</th>
-                        <th className="py-1.5 pr-3">Surplus</th>
-                        <th className="py-1.5 pr-3">Stability Score</th>
+                      <tr className="border-b border-white/[0.08] text-[#7A867F]">
+                        <th className="py-2 pr-3 font-medium">Session</th>
+                        <th className="py-2 pr-3 font-medium">Source</th>
+                        <th className="py-2 pr-3 font-medium">Period</th>
+                        <th className="py-2 pr-3 text-right font-medium">Income</th>
+                        <th className="py-2 pr-3 text-right font-medium">Expenses</th>
+                        <th className="py-2 pr-3 text-right font-medium">Surplus</th>
+                        <th className="py-2 text-right font-medium">Stability</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody className="divide-y divide-white/[0.06]">
                       {comparison.compared_sessions.map((item) => (
-                        <tr key={item.session_id} className="border-b border-[#DCE3EE]/60">
-                          <td className="py-1.5 pr-3 font-semibold">{item.session_name}</td>
-                          <td className="py-1.5 pr-3">{item.data_source}</td>
-                          <td className="py-1.5 pr-3">{item.analysis_period || 'N/A'}</td>
-                          <td className="py-1.5 pr-3">
+                        <tr key={item.session_id}>
+                          <td className="py-2 pr-3 font-medium text-[#F1F3EF]">{item.session_name}</td>
+                          <td className="py-2 pr-3 text-[#A5B1AB]">{item.data_source}</td>
+                          <td className="py-2 pr-3 text-[#A5B1AB]">{item.analysis_period || 'N/A'}</td>
+                          <td className="py-2 pr-3 text-right tabular-nums text-[#46C98A]">
                             {item.monthly_income !== null && item.monthly_income !== undefined
                               ? formatInr(item.monthly_income)
-                              : 'Unavailable'}
+                              : '—'}
                           </td>
-                          <td className="py-1.5 pr-3">
+                          <td className="py-2 pr-3 text-right tabular-nums text-[#E77F77]">
                             {item.monthly_expenses !== null && item.monthly_expenses !== undefined
                               ? formatInr(item.monthly_expenses)
-                              : 'Unavailable'}
+                              : '—'}
                           </td>
-                          <td className="py-1.5 pr-3">
+                          <td className="py-2 pr-3 text-right tabular-nums text-[#F1F3EF]">
                             {item.monthly_surplus !== null && item.monthly_surplus !== undefined
                               ? formatInr(item.monthly_surplus)
-                              : 'Unavailable'}
+                              : '—'}
                           </td>
-                          <td className="py-1.5 pr-3 font-semibold">
+                          <td className="py-2 text-right tabular-nums text-[#F1F3EF]">
                             {item.stability_score !== null && item.stability_score !== undefined
-                              ? `${item.stability_score}/100 (${item.stability_status})`
+                              ? `${item.stability_score}/100`
                               : item.stability_status}
                           </td>
                         </tr>
@@ -246,8 +239,8 @@ export const AnalysisSessionBar: React.FC<AnalysisSessionBarProps> = ({
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title="Delete Uploaded Analysis Session"
-        message={`Delete "${deleteTarget?.session_name || ''}" and its private preprocessed files? Manual household entries will not be affected.`}
+        title="Delete Uploaded Session?"
+        message={`Delete "${deleteTarget?.session_name || ''}" and its preprocessed files? Manual household entries will not be affected.`}
         confirmLabel="Delete Session"
         loading={busyId === deleteTarget?.session_id}
         onCancel={() => setDeleteTarget(null)}

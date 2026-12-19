@@ -1,46 +1,70 @@
 import React, { useState } from 'react';
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
-import { Bot, CalendarClock, FileSpreadsheet, PenSquare, PlusCircle, Trash2 } from 'lucide-react';
+import {
+  ArrowDownLeft,
+  ArrowRight,
+  ArrowUpRight,
+  FileSpreadsheet,
+  MessageSquare,
+  PlusCircle,
+  ShieldCheck,
+  Target,
+  Trash2,
+} from 'lucide-react';
 import { formatDateShort, formatInr } from '../lib/format';
 import type { HouseholdSummary, MainTab, Transaction, UnifiedAnalysisResponse } from '../types/finance';
 import { ConfirmDialog } from './ConfirmDialog';
-import { StabilityCard } from './StabilityCard';
+import { Badge, CategoryIcon, EmptyState, TOOLTIP_CONTENT_STYLE } from './ui';
 
 interface HomeTabProps {
+  displayName?: string;
   summary: HouseholdSummary | null;
   unifiedAnalysis: UnifiedAnalysisResponse | null;
   recentTransactions: Transaction[];
   onDeleteTransaction: (txId: string) => Promise<void>;
   onNavigate: (tab: MainTab) => void;
+  onNavigateToForecast: () => void;
   onOpenChat: () => void;
   onOpenInputHub: (mode: 'choose' | 'upload') => void;
 }
 
-// Strict palette-aligned chart shades (Bank Navy, Growth Green, and neutral Steel Mist tones)
-const CATEGORY_COLORS = ['#0F7A55', '#0B1F3A', '#3B6E8C', '#5C7B6F', '#7C8FA6', '#9BB0C9'];
+function getFirstName(displayName?: string, fallback?: string): string {
+  const cleaned = (displayName || '')
+    .replace(/\s*\(Demo\)$/i, '')
+    .trim();
+  if (cleaned && cleaned.toLowerCase() !== 'household' && cleaned.toLowerCase() !== 'profile') {
+    return cleaned.split(/\s+/)[0];
+  }
+  const fb = (fallback || '').replace(/\s*\(Demo\)$/i, '').trim();
+  return fb ? fb.split(/\s+/)[0] : 'there';
+}
 
 export const HomeTab: React.FC<HomeTabProps> = ({
+  displayName,
   summary,
   unifiedAnalysis,
   recentTransactions,
   onDeleteTransaction,
   onNavigate,
+  onNavigateToForecast,
   onOpenChat,
   onOpenInputHub,
 }) => {
   const [txToDelete, setTxToDelete] = useState<Transaction | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [chartMode, setChartMode] = useState<'expenses' | 'cashflow'>('expenses');
+
+  const activeSummary = unifiedAnalysis?.summary_compatible || summary;
 
   const confirmDelete = async () => {
     if (!txToDelete) return;
@@ -53,407 +77,419 @@ export const HomeTab: React.FC<HomeTabProps> = ({
     }
   };
 
-  const activeSummary = unifiedAnalysis?.summary_compatible || summary;
-
   if (!activeSummary) {
     return (
-      <div className="card-surface p-8 text-center">
-        <h2 className="text-lg font-semibold text-[#0B1F3A]">Loading household summary...</h2>
+      <div className="card-surface p-10 text-center text-sm text-[#A5B1AB]">
+        Loading household summary...
       </div>
     );
   }
 
-  const { cashflow, category_spending, monthly_series, upcoming_commitments, goals_overview } = activeSummary;
+  const { cashflow, monthly_series } = activeSummary;
   const displayHouseholdName = activeSummary.household_name.replace(/\s*\(Demo\)$/i, '');
+  const firstName = getFirstName(displayName, displayHouseholdName);
   const isCsvActive = unifiedAnalysis?.session.data_source === 'csv_upload';
   const hasAnyTransactions = isCsvActive ? monthly_series.length > 0 : recentTransactions.length > 0;
+  const savingsRate =
+    cashflow.confirmed_income > 0
+      ? Math.round((cashflow.available_balance / cashflow.confirmed_income) * 100)
+      : null;
+
+  const quickActions = [
+    {
+      label: 'Add Entry',
+      icon: PlusCircle,
+      accent: 'text-[#46C98A]',
+      onClick: () => onNavigate('Money'),
+    },
+    {
+      label: 'Upload CSV',
+      icon: FileSpreadsheet,
+      accent: 'text-[#46C98A]',
+      onClick: () => onOpenInputHub('upload'),
+    },
+    {
+      label: 'Set Goal',
+      icon: Target,
+      accent: 'text-[#D7B56D]',
+      onClick: () => onNavigate('Goals'),
+    },
+    {
+      label: 'Ask AI',
+      icon: MessageSquare,
+      accent: 'text-[#46C98A]',
+      onClick: onOpenChat,
+    },
+  ];
 
   return (
     <div className="space-y-6">
-      {/* Unified Data Input Hub Banner */}
-      <div className="card-surface p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-[#0B1F3A]">How would you like to add your financial data?</h3>
-          <span className="text-[11px] text-[#0B1F3A]/65">
-            Both Manual Entry and CSV Uploads run through SpendWise AI&apos;s single unified analysis engine
-          </span>
+      {/* Welcome Header */}
+      <div className="space-y-4">
+        <div>
+          <h2 className="text-[24px] font-semibold leading-tight tracking-tight text-[#F1F3EF] sm:text-[30px]">
+            Shalom, Welcome Back, <span className="text-[#46C98A]">{firstName}</span>
+          </h2>
+          <p className="mt-1 text-sm text-[#A5B1AB]">
+            Your household finances at a glance.
+          </p>
         </div>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => onNavigate('Money')}
-            className="flex items-start gap-3 rounded-lg border border-[#DCE3EE] bg-[#F7F9FC] p-3.5 text-left transition-colors hover:border-[#0F7A55]"
-          >
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0B1F3A] text-white">
-              <PenSquare className="h-4 w-4" />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-[#0B1F3A]">Option 1 — Manual Entry</p>
-              <p className="text-[11px] text-[#0B1F3A]/75">
-                Enter your income, expenses, savings, loans, bills, IOUs, and goals.
-              </p>
-            </div>
-          </button>
 
-          <button
-            type="button"
-            onClick={() => onOpenInputHub('upload')}
-            className="flex items-start gap-3 rounded-lg border border-[#DCE3EE] bg-[#F7F9FC] p-3.5 text-left transition-colors hover:border-[#0F7A55]"
-          >
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0F7A55] text-white">
-              <FileSpreadsheet className="h-4 w-4" />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-[#0B1F3A]">Option 2 — Upload CSV</p>
-              <p className="text-[11px] text-[#0B1F3A]/75">
-                Upload an existing financial dataset, preview preprocessing results, and run AI analysis.
-              </p>
-            </div>
-          </button>
+        {/* Horizontal Quick Actions (4 buttons) */}
+        <div
+          className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0"
+          role="toolbar"
+          aria-label="Quick actions"
+        >
+          {quickActions.map(({ label, icon: Icon, accent, onClick }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={onClick}
+              className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-white/[0.08] bg-[#151E1A] px-4 py-2.5 text-xs font-medium text-[#F1F3EF] transition-colors hover:border-[#10B981]/45 hover:bg-[#1B2721]"
+            >
+              <Icon className={`h-4 w-4 ${accent}`} strokeWidth={1.75} />
+              <span>{label}</span>
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Overall Household Summary & Ask SpendWise AI Entry Point */}
-      <div className="card-surface flex flex-col justify-between gap-4 p-5 md:flex-row md:items-center">
-        <div className="space-y-1">
-          <h2 className="text-lg font-bold text-[#0B1F3A]">{displayHouseholdName}</h2>
-          <p className="text-sm text-[#0B1F3A]/80">{activeSummary.overall_narrative}</p>
-          <p className="text-xs text-[#0B1F3A]/60">
-            Formula: {cashflow.formula}
-            {activeSummary.private_entries_excluded_count > 0
-              ? ` (${activeSummary.private_entries_excluded_count} private/unshared entry/entries excluded from shared totals)`
-              : ''}
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-wrap gap-2.5">
-          <button
-            type="button"
-            onClick={() => (isCsvActive ? onOpenInputHub('upload') : onNavigate('Money'))}
-            className="btn-secondary inline-flex items-center gap-2 px-4 py-2.5 text-sm"
-          >
-            <PlusCircle className="h-4 w-4 text-[#0F7A55]" />
-            {isCsvActive ? 'Upload Another CSV' : 'Add Entry'}
-          </button>
-          <button
-            type="button"
-            onClick={onOpenChat}
-            className="btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-sm"
-          >
-            <Bot className="h-4 w-4" />
-            Ask SpendWise AI
-          </button>
-        </div>
-      </div>
+      {/* Standalone Chazon Section */}
+      <section className="flex flex-col gap-3 border-y border-white/[0.07] py-6 sm:flex-row sm:items-center sm:justify-between">
+        <h3 className="text-[26px] font-bold leading-tight tracking-tight text-[#F1F3EF] sm:text-[32px] lg:text-[34px]">
+          <span className="text-[#D7B56D]">Chazon</span>: Your Financial Vision
+        </h3>
+        <button
+          type="button"
+          onClick={onNavigateToForecast}
+          className="btn-secondary inline-flex w-fit shrink-0 items-center gap-2 px-4 py-2 text-xs font-semibold text-[#D7B56D] hover:border-[#D7B56D]/40"
+        >
+          <span>Open Forecast</span>
+          <ArrowRight className="h-3.5 w-3.5" />
+        </button>
+      </section>
 
-      {/* 4 Core KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="card-surface p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[#0B1F3A]/60">Monthly Income (Shared)</p>
-          <p className="mt-2 text-2xl font-bold text-[#0F7A55]">{formatInr(cashflow.confirmed_income)}</p>
-          <p className="mt-1 text-xs text-[#0B1F3A]/60">User-entered shared income</p>
-        </div>
-        <div className="card-surface p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[#0B1F3A]/60">Recorded Expenses</p>
-          <p className="mt-2 text-2xl font-bold text-[#0B1F3A]">{formatInr(cashflow.recorded_expenses)}</p>
-          <p className="mt-1 text-xs text-[#0B1F3A]/60">User-entered shared expenses</p>
-        </div>
-        <div className="card-surface p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[#0B1F3A]/60">Commitments (EMIs + Bills)</p>
-          <p className="mt-2 text-2xl font-bold text-[#0B1F3A]">{formatInr(cashflow.total_commitments)}</p>
-          <p className="mt-1 text-xs text-[#0B1F3A]/60">
-            EMIs {formatInr(cashflow.monthly_loan_emis)} + Bills {formatInr(cashflow.upcoming_bill_commitments)}
-          </p>
-        </div>
-        <div className="card-surface p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[#0B1F3A]/60">Available Balance</p>
+      {/* Essential Financial Summary Row */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {/* Hero Available Balance */}
+        <div className="card-hero flex flex-col justify-between p-5 sm:p-6">
+          <p className="text-xs font-medium text-[#A5B1AB]">Available Balance</p>
           <p
-            className={`mt-2 text-2xl font-bold ${
-              cashflow.available_balance < 0 ? 'text-[#B91C1C]' : 'text-[#0F7A55]'
+            className={`mt-2 text-3xl font-semibold tracking-tight tabular-nums ${
+              cashflow.available_balance < 0 ? 'text-[#E77F77]' : 'text-[#F1F3EF]'
             }`}
           >
             {formatInr(cashflow.available_balance)}
           </p>
-          <p className="mt-1 text-xs text-[#0B1F3A]/60">Calculated after expenses & commitments</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {savingsRate !== null && (
+              <Badge tone={savingsRate >= 0 ? 'emerald' : 'coral'}>
+                {savingsRate >= 0 ? '↑' : '↓'} {Math.abs(savingsRate)}% surplus
+              </Badge>
+            )}
+            <span className="text-[11px] text-[#7A867F]">After commitments</span>
+          </div>
+        </div>
+
+        {/* Income */}
+        <div className="card-surface flex flex-col justify-between p-5 sm:p-6">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-[#A5B1AB]">Income</p>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#10B981]/15 text-[#46C98A]">
+              <ArrowDownLeft className="h-4 w-4" strokeWidth={2} />
+            </div>
+          </div>
+          <p className="mt-3 text-2xl font-semibold tabular-nums text-[#F1F3EF]">
+            {formatInr(cashflow.confirmed_income)}
+          </p>
+          <p className="mt-1 text-[11px] text-[#7A867F]">Confirmed shared income</p>
+        </div>
+
+        {/* Expenses */}
+        <div className="card-surface flex flex-col justify-between p-5 sm:p-6">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-[#A5B1AB]">Expenses</p>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#E77F77]/15 text-[#E77F77]">
+              <ArrowUpRight className="h-4 w-4" strokeWidth={2} />
+            </div>
+          </div>
+          <p className="mt-3 text-2xl font-semibold tabular-nums text-[#F1F3EF]">
+            {formatInr(cashflow.recorded_expenses)}
+          </p>
+          <p className="mt-1 text-[11px] text-[#7A867F]">Recorded spending</p>
+        </div>
+
+        {/* Commitments */}
+        <div className="card-surface flex flex-col justify-between p-5 sm:p-6">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-[#A5B1AB]">Commitments</p>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#D7B56D]/12 text-[#D7B56D]">
+              <ShieldCheck className="h-4 w-4" strokeWidth={1.75} />
+            </div>
+          </div>
+          <p className="mt-3 text-2xl font-semibold tabular-nums text-[#F1F3EF]">
+            {formatInr(cashflow.total_commitments)}
+          </p>
+          <p className="mt-1 text-[11px] text-[#7A867F]">
+            EMIs {formatInr(cashflow.monthly_loan_emis)} · Bills {formatInr(cashflow.upcoming_bill_commitments)}
+          </p>
         </div>
       </div>
 
-      {/* Charts Row: Income vs Expenses & Spending by Category */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="card-surface p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-base font-semibold text-[#0B1F3A]">Income vs. Expenses & Repayments</h3>
-            <span className="text-xs text-[#0B1F3A]/60">Calculated</span>
+      {/* Main Spending / Cash Flow Chart */}
+      <div className="card-surface p-5 sm:p-6">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-semibold text-[#F1F3EF]">
+              {chartMode === 'expenses' ? 'Spending Trend' : 'Income vs. Expenses'}
+            </h3>
+            <p className="text-xs text-[#7A867F]">
+              {chartMode === 'expenses'
+                ? 'Recorded monthly expenses over time'
+                : 'Monthly income, expenses, and loan EMIs'}
+            </p>
           </div>
-          {!hasAnyTransactions ? (
-            <div className="flex h-60 flex-col items-center justify-center rounded-lg border border-dashed border-[#DCE3EE] bg-[#F7F9FC] p-4 text-center">
-              <p className="text-sm font-medium text-[#0B1F3A]">No transactions recorded yet</p>
-              <p className="mt-1 text-xs text-[#0B1F3A]/70">Add your first income or expense in Money to plot cash flow.</p>
-              <button type="button" onClick={() => onNavigate('Money')} className="btn-primary mt-3 px-3 py-1.5 text-xs">
-                Go to Money
+          <div className="flex items-center gap-3">
+            <div className="inline-flex rounded-xl border border-white/[0.08] bg-[#0A0F0D] p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setChartMode('expenses')}
+                className={`rounded-lg px-3 py-1.5 font-medium transition-colors ${
+                  chartMode === 'expenses'
+                    ? 'bg-[#1B2721] text-[#F1F3EF]'
+                    : 'text-[#7A867F] hover:text-[#A5B1AB]'
+                }`}
+              >
+                Trend
+              </button>
+              <button
+                type="button"
+                onClick={() => setChartMode('cashflow')}
+                className={`rounded-lg px-3 py-1.5 font-medium transition-colors ${
+                  chartMode === 'cashflow'
+                    ? 'bg-[#1B2721] text-[#F1F3EF]'
+                    : 'text-[#7A867F] hover:text-[#A5B1AB]'
+                }`}
+              >
+                Compare
               </button>
             </div>
-          ) : (
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={monthly_series}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#DCE3EE" />
-                  <XAxis dataKey="month" stroke="#0B1F3A" fontSize={12} />
-                  <YAxis stroke="#0B1F3A" fontSize={12} />
-                  <Tooltip formatter={(val: number) => formatInr(val)} />
-                  <Bar dataKey="income" name="Income" fill="#0F7A55" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="expenses" name="Expenses" fill="#0B1F3A" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="repayments" name="Loan EMIs" fill="#7C8FA6" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
+            <button
+              type="button"
+              onClick={onNavigateToForecast}
+              className="hidden items-center gap-1 text-xs font-medium text-[#D7B56D] hover:underline sm:inline-flex"
+            >
+              Open Forecast <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
 
-        <div className="card-surface p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-base font-semibold text-[#0B1F3A]">Spending by Category</h3>
-            <span className="text-xs text-[#0B1F3A]/60">Shared expenses</span>
+        {!hasAnyTransactions ? (
+          <EmptyState
+            title="No transactions recorded yet"
+            description="Add an income or expense entry in Money, or upload a CSV to visualize your trend."
+            action={
+              <button
+                type="button"
+                onClick={() => onNavigate('Money')}
+                className="btn-primary px-4 py-2 text-xs"
+              >
+                Go to Money
+              </button>
+            }
+          />
+        ) : (
+          <div className="h-72 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              {chartMode === 'expenses' ? (
+                <AreaChart data={monthly_series} margin={{ top: 8, right: 12, left: -8, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="swExpenseGlow" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#46C98A" stopOpacity={0.28} />
+                      <stop offset="95%" stopColor="#46C98A" stopOpacity={0.0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.06)" />
+                  <XAxis dataKey="month" stroke="#7A867F" fontSize={12} tickLine={false} axisLine={false} minTickGap={8} />
+                  <YAxis
+                    stroke="#7A867F"
+                    fontSize={11}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}K` : String(v))}
+                  />
+                  <Tooltip
+                    contentStyle={TOOLTIP_CONTENT_STYLE}
+                    formatter={(val: number) => [formatInr(val), 'Expenses']}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="expenses"
+                    stroke="#46C98A"
+                    strokeWidth={2.5}
+                    fill="url(#swExpenseGlow)"
+                    dot={{ r: 3.5, fill: '#0A0F0D', stroke: '#46C98A', strokeWidth: 2 }}
+                    activeDot={{ r: 5, fill: '#46C98A', stroke: '#0A0F0D', strokeWidth: 2 }}
+                  />
+                </AreaChart>
+              ) : (
+                <BarChart data={monthly_series} margin={{ top: 8, right: 12, left: -8, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.06)" />
+                  <XAxis dataKey="month" stroke="#7A867F" fontSize={12} tickLine={false} axisLine={false} minTickGap={8} />
+                  <YAxis
+                    stroke="#7A867F"
+                    fontSize={11}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}K` : String(v))}
+                  />
+                  <Tooltip contentStyle={TOOLTIP_CONTENT_STYLE} formatter={(val: number) => formatInr(val)} />
+                  <Bar dataKey="income" name="Income" fill="#10B981" radius={[5, 5, 0, 0]} maxBarSize={28} />
+                  <Bar dataKey="expenses" name="Expenses" fill="#E77F77" radius={[5, 5, 0, 0]} maxBarSize={28} />
+                  <Bar dataKey="repayments" name="Loan EMIs" fill="#D7B56D" radius={[5, 5, 0, 0]} maxBarSize={28} />
+                </BarChart>
+              )}
+            </ResponsiveContainer>
           </div>
-          {category_spending.length === 0 ? (
-            <div className="flex h-60 flex-col items-center justify-center rounded-lg border border-dashed border-[#DCE3EE] bg-[#F7F9FC] p-4 text-center">
-              <p className="text-sm font-medium text-[#0B1F3A]">No category expenses yet</p>
-              <p className="mt-1 text-xs text-[#0B1F3A]/70">Expense categories appear here automatically.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-2">
-              <div className="h-56 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={category_spending}
-                      dataKey="amount"
-                      nameKey="category"
-                      innerRadius={45}
-                      outerRadius={80}
-                      paddingAngle={2}
-                    >
-                      {category_spending.map((entry, idx) => (
-                        <Cell key={entry.category} fill={CATEGORY_COLORS[idx % CATEGORY_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip formatter={(val: number) => formatInr(val)} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-              <ul className="space-y-2 text-xs">
-                {category_spending.slice(0, 6).map((c, idx) => (
-                  <li key={c.category} className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2 truncate">
-                      <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: CATEGORY_COLORS[idx % CATEGORY_COLORS.length] }}
-                      />
-                      <span className="truncate font-medium text-[#0B1F3A]">{c.category}</span>
-                    </span>
-                    <span className="font-semibold text-[#0B1F3A]">{formatInr(c.amount)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
+        )}
       </div>
 
-      {/* Savings Goal Progress & Upcoming Bills / EMI Reminders */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="card-surface p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-base font-semibold text-[#0B1F3A]">Savings & Goal Progress</h3>
-            <button type="button" onClick={() => onNavigate('Goals')} className="text-xs font-semibold text-[#0F7A55] underline">
-              Manage Goals
+      {/* Recent Transactions / Monthly Dataset Summary */}
+      {isCsvActive && unifiedAnalysis ? (
+        <div className="card-surface p-5 sm:p-6">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-semibold text-[#F1F3EF]">Monthly Dataset Summary</h3>
+              <p className="text-xs text-[#7A867F]">{unifiedAnalysis.session.session_name}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('Insights')}
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#D7B56D] hover:underline"
+            >
+              View Insights <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
-          {goals_overview.items.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-[#DCE3EE] bg-[#F7F9FC] p-4 text-center text-xs text-[#0B1F3A]/70">
-              No savings goals yet. Create an Emergency Fund or Education goal in the Goals tab.
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {goals_overview.items.map((g) => (
-                <div key={g.id} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="font-medium text-[#0B1F3A]">{g.title}</span>
-                    <span className="text-xs font-semibold text-[#0F7A55]">{g.progress_percent}%</span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#DCE3EE]">
-                    <div
-                      className="h-full rounded-full bg-[#0F7A55]"
-                      style={{ width: `${Math.min(100, g.progress_percent)}%` }}
-                    />
-                  </div>
-                  <div className="flex justify-between text-xs text-[#0B1F3A]/70">
-                    <span>
-                      {formatInr(g.current_amount)} of {formatInr(g.target_amount)}
-                    </span>
-                    <span>Est. monthly needed: {formatInr(g.estimated_monthly_saving_needed)}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[540px] text-left text-xs">
+              <thead>
+                <tr className="border-b border-white/[0.08] text-[#7A867F]">
+                  <th className="py-2.5 pr-3 font-medium">Month</th>
+                  <th className="py-2.5 pr-3 text-right font-medium">Income</th>
+                  <th className="py-2.5 pr-3 text-right font-medium">Expenses</th>
+                  <th className="py-2.5 pr-3 text-right font-medium">EMIs</th>
+                  <th className="py-2.5 pr-3 text-right font-medium">Surplus</th>
+                  <th className="py-2.5 text-right font-medium">Savings Bal.</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.05]">
+                {unifiedAnalysis.monthly_trends.map((m, idx) => {
+                  const surplus = m.surplus !== null && m.surplus !== undefined ? Number(m.surplus) : null;
+                  return (
+                    <tr key={String(m.month || idx)} className="hover:bg-white/[0.02]">
+                      <td className="py-2.5 pr-3 font-medium text-[#F1F3EF]">{String(m.month)}</td>
+                      <td className="py-2.5 pr-3 text-right tabular-nums text-[#46C98A]">
+                        {formatInr(Number(m.income || 0))}
+                      </td>
+                      <td className="py-2.5 pr-3 text-right tabular-nums text-[#E77F77]">
+                        {formatInr(Number(m.expenses || 0))}
+                      </td>
+                      <td className="py-2.5 pr-3 text-right tabular-nums text-[#A5B1AB]">
+                        {formatInr(Number(m.repayments || 0))}
+                      </td>
+                      <td
+                        className={`py-2.5 pr-3 text-right font-medium tabular-nums ${
+                          surplus !== null && surplus < 0 ? 'text-[#E77F77]' : 'text-[#46C98A]'
+                        }`}
+                      >
+                        {surplus !== null ? formatInr(surplus) : '—'}
+                      </td>
+                      <td className="py-2.5 text-right tabular-nums text-[#F1F3EF]">
+                        {m.savings_balance !== null && m.savings_balance !== undefined
+                          ? formatInr(Number(m.savings_balance))
+                          : '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
-
-        <div className="card-surface p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-base font-semibold text-[#0B1F3A]">Upcoming Bills & EMI Reminders</h3>
-            <button type="button" onClick={() => onNavigate('Money')} className="text-xs font-semibold text-[#0F7A55] underline">
-              View All
+      ) : (
+        <div className="card-surface p-5 sm:p-6">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h3 className="text-base font-semibold text-[#F1F3EF]">Recent Transactions</h3>
+            <button
+              type="button"
+              onClick={() => onNavigate('Money')}
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#D7B56D] hover:underline"
+            >
+              View All <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
-          {upcoming_commitments.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-[#DCE3EE] bg-[#F7F9FC] p-4 text-center text-xs text-[#0B1F3A]/70">
-              No upcoming bills or active loan EMIs recorded.
-            </div>
+
+          {recentTransactions.length === 0 ? (
+            <EmptyState
+              title="No transactions yet"
+              description="Start by recording a salary, grocery spend, or utility bill."
+            />
           ) : (
-            <ul className="divide-y divide-[#DCE3EE]">
-              {upcoming_commitments.slice(0, 5).map((item) => (
-                <li key={item.id} className="flex items-center justify-between py-2.5 text-sm">
-                  <div className="flex items-center gap-2.5">
-                    <CalendarClock className="h-4 w-4 shrink-0 text-[#0B1F3A]/60" />
-                    <div>
-                      <p className="font-medium text-[#0B1F3A]">{item.title}</p>
-                      <p className="text-xs text-[#0B1F3A]/60">
-                        {item.kind === 'emi' ? 'Loan EMI' : 'Bill'} · Due {formatDateShort(item.due_date)}
-                        {item.is_autopay ? ' · Auto-pay' : ' · Manual'}
+            <ul className="divide-y divide-white/[0.06]">
+              {recentTransactions.slice(0, 6).map((tx) => (
+                <li
+                  key={tx.id}
+                  className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-1"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <CategoryIcon category={tx.category} type={tx.type} size="sm" />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-[#F1F3EF]">
+                        {tx.description || tx.category}
+                      </p>
+                      <p className="text-xs text-[#7A867F]">
+                        {formatDateShort(tx.transaction_date)}
+                        {tx.is_private ? ' · Private' : ''}
                       </p>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <p className="font-semibold text-[#0B1F3A]">{formatInr(item.amount)}</p>
-                    {item.status === 'overdue' && (
-                      <span className="text-xs font-semibold text-[#B91C1C]">Overdue</span>
-                    )}
+
+                  <div className="flex shrink-0 items-center gap-3">
+                    <Badge
+                      tone={tx.type === 'income' ? 'emerald' : 'muted'}
+                      className="hidden sm:inline-flex"
+                    >
+                      {tx.category}
+                    </Badge>
+                    <span
+                      className={`min-w-[82px] text-right text-sm font-semibold tabular-nums ${
+                        tx.type === 'income' ? 'text-[#46C98A]' : 'text-[#E77F77]'
+                      }`}
+                    >
+                      {tx.type === 'income' ? '+ ' : '- '}
+                      {formatInr(tx.amount)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setTxToDelete(tx)}
+                      className="rounded-lg p-1.5 text-[#7A867F] transition-colors hover:bg-[#E77F77]/12 hover:text-[#E77F77]"
+                      aria-label={`Delete ${tx.description || tx.category}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </li>
               ))}
             </ul>
           )}
         </div>
-      </div>
+      )}
 
-      {/* Financial Stability Assessment (Unified Engine) */}
-      {unifiedAnalysis && <StabilityCard assessment={unifiedAnalysis.stability_assessment} />}
-
-      {/* Recent Transactions (Manual Ledger) or Approved CSV Monthly Table */}
-      {isCsvActive && unifiedAnalysis ? (
-        <div className="card-surface p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-base font-semibold text-[#0B1F3A]">Approved CSV Monthly Breakdown</h3>
-              <p className="text-xs text-[#0B1F3A]/60">
-                Chronological summary from cleansed shared records ({unifiedAnalysis.session.session_name})
-              </p>
-            </div>
-            <button type="button" onClick={() => onNavigate('Insights')} className="btn-secondary px-3 py-1.5 text-xs">
-              Forecast & Insights
-            </button>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-[#DCE3EE] text-[#0B1F3A]/65">
-                  <th className="py-2 pr-3">Month</th>
-                  <th className="py-2 pr-3 text-right">Income</th>
-                  <th className="py-2 pr-3 text-right">Expenses</th>
-                  <th className="py-2 pr-3 text-right">Repayments (EMI)</th>
-                  <th className="py-2 pr-3 text-right">Surplus</th>
-                  <th className="py-2 text-right">Savings Balance</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#DCE3EE]">
-                {unifiedAnalysis.monthly_trends.map((m, idx) => (
-                  <tr key={String(m.month || idx)}>
-                    <td className="py-2 pr-3 font-semibold text-[#0B1F3A]">{String(m.month)}</td>
-                    <td className="py-2 pr-3 text-right text-[#0F7A55]">{formatInr(Number(m.income || 0))}</td>
-                    <td className="py-2 pr-3 text-right">{formatInr(Number(m.expenses || 0))}</td>
-                    <td className="py-2 pr-3 text-right">{formatInr(Number(m.repayments || 0))}</td>
-                    <td className={`py-2 pr-3 text-right font-semibold ${Number(m.surplus || 0) < 0 ? 'text-[#B91C1C]' : 'text-[#0F7A55]'}`}>
-                      {m.surplus !== null && m.surplus !== undefined ? formatInr(Number(m.surplus)) : 'Missing'}
-                    </td>
-                    <td className="py-2 text-right">
-                      {m.savings_balance !== null && m.savings_balance !== undefined ? formatInr(Number(m.savings_balance)) : '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : (
-        <div className="card-surface p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h3 className="text-base font-semibold text-[#0B1F3A]">Recent Transactions</h3>
-              <p className="text-xs text-[#0B1F3A]/60">Deleting a transaction refreshes all totals and charts immediately.</p>
-            </div>
-            <button type="button" onClick={() => onNavigate('Money')} className="btn-secondary px-3 py-1.5 text-xs">
-              Full Ledger
-            </button>
-          </div>
-
-          {recentTransactions.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-[#DCE3EE] bg-[#F7F9FC] p-6 text-center">
-              <p className="text-sm font-medium text-[#0B1F3A]">No transactions yet</p>
-              <p className="mt-1 text-xs text-[#0B1F3A]/70">Start by recording a salary, grocery expense, or utility payment.</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[#DCE3EE] text-xs uppercase text-[#0B1F3A]/60">
-                    <th className="py-2 pr-3">Date</th>
-                    <th className="py-2 pr-3">Description</th>
-                    <th className="py-2 pr-3">Category</th>
-                    <th className="py-2 pr-3">Member</th>
-                    <th className="py-2 pr-3 text-right">Amount</th>
-                    <th className="py-2 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#DCE3EE]">
-                  {recentTransactions.slice(0, 8).map((tx) => (
-                    <tr key={tx.id}>
-                      <td className="py-2.5 pr-3 text-xs text-[#0B1F3A]/70">{formatDateShort(tx.transaction_date)}</td>
-                      <td className="py-2.5 pr-3 font-medium text-[#0B1F3A]">
-                        {tx.description || tx.category}
-                        {tx.is_private && (
-                          <span className="ml-2 rounded border border-[#DCE3EE] bg-[#F7F9FC] px-1.5 py-0.5 text-[10px] text-[#0B1F3A]/70">
-                            Private
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2.5 pr-3 text-xs text-[#0B1F3A]/80">{tx.category}</td>
-                      <td className="py-2.5 pr-3 text-xs text-[#0B1F3A]/80">{tx.member_name || 'Shared'}</td>
-                      <td
-                        className={`py-2.5 pr-3 text-right font-semibold ${
-                          tx.type === 'income' ? 'text-[#0F7A55]' : 'text-[#0B1F3A]'
-                        }`}
-                      >
-                        {tx.type === 'income' ? '+' : '-'}
-                        {formatInr(tx.amount)}
-                      </td>
-                      <td className="py-2.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setTxToDelete(tx)}
-                          className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-[#B91C1C] hover:bg-[#F7F9FC]"
-                          aria-label={`Delete ${tx.description || tx.category}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          Delete
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+      {activeSummary.private_entries_excluded_count > 0 && (
+        <p className="text-xs text-[#7A867F]">
+          {activeSummary.private_entries_excluded_count} private entry/entries excluded from shared household totals.
+        </p>
       )}
 
       <ConfirmDialog
@@ -461,9 +497,9 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         title="Delete Transaction?"
         message={
           txToDelete
-            ? `Are you sure you want to delete "${txToDelete.description || txToDelete.category}" (${formatInr(
+            ? `Delete "${txToDelete.description || txToDelete.category}" (${formatInr(
                 txToDelete.amount
-              )})? This will update all household totals and charts.`
+              )})? This refreshes all household totals and charts.`
             : ''
         }
         loading={deleting}

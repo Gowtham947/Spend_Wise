@@ -14,7 +14,6 @@ function isSafeUrl(raw: string): boolean {
 }
 
 function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
-  // Tokenize inline markdown safely into React nodes (never uses dangerouslySetInnerHTML)
   const tokenRegex =
     /(\*\*[^*\n]+?\*\*|__[^_\n]+?__|`[^`\n]+?`|\[[^\]\n]+?\]\([^)\s]+?\)|(?<!\*)\*[^*\n]+?\*(?!\*))/g;
   const nodes: React.ReactNode[] = [];
@@ -31,7 +30,7 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
 
     if ((token.startsWith('**') && token.endsWith('**')) || (token.startsWith('__') && token.endsWith('__'))) {
       nodes.push(
-        <strong key={key} className="font-semibold text-[#0B1F3A]">
+        <strong key={key} className="font-semibold text-[#F1F3EF]">
           {renderInline(token.slice(2, -2), `${key}-b`)}
         </strong>
       );
@@ -39,7 +38,7 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
       nodes.push(
         <code
           key={key}
-          className="rounded border border-[#DCE3EE] bg-[#F7F9FC] px-1 py-0.5 font-mono text-xs text-[#0B1F3A]"
+          className="rounded border border-white/[0.1] bg-[#0A0F0D] px-1 py-0.5 font-mono text-xs text-[#46C98A]"
         >
           {token.slice(1, -1)}
         </code>
@@ -53,7 +52,7 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
             href={linkMatch[2]}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-[#0F7A55] underline"
+            className="font-medium text-[#46C98A] underline"
           >
             {linkMatch[1]}
           </a>
@@ -63,7 +62,7 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
       }
     } else if (token.startsWith('*') && token.endsWith('*')) {
       nodes.push(
-        <em key={key} className="italic text-[#0B1F3A]/90">
+        <em key={key} className="italic text-[#F1F3EF]/90">
           {renderInline(token.slice(1, -1), `${key}-i`)}
         </em>
       );
@@ -107,21 +106,19 @@ export const SafeMarkdown: React.FC<SafeMarkdownProps> = ({ content }) => {
       continue;
     }
 
-    // Horizontal rule
     if (/^(-{3,}|\*{3,})$/.test(trimmed)) {
-      blocks.push(<hr key={`hr-${i}`} className="my-2 border-[#DCE3EE]" />);
+      blocks.push(<hr key={`hr-${i}`} className="my-2 border-white/[0.08]" />);
       i += 1;
       continue;
     }
 
-    // Headings
     const headingMatch = /^(#{1,4})\s+(.+)$/.exec(trimmed);
     if (headingMatch) {
       const level = headingMatch[1].length;
       const cls =
         level <= 2
-          ? 'mt-2 text-sm font-bold text-[#0B1F3A]'
-          : 'mt-1.5 text-xs font-bold uppercase tracking-wide text-[#0B1F3A]';
+          ? 'mt-2 text-sm font-semibold text-[#F1F3EF]'
+          : 'mt-1.5 text-xs font-semibold uppercase tracking-wide text-[#D7B56D]';
       blocks.push(
         <div key={`h-${i}`} className={cls}>
           {renderInline(headingMatch[2], `h-${i}`)}
@@ -131,7 +128,6 @@ export const SafeMarkdown: React.FC<SafeMarkdownProps> = ({ content }) => {
       continue;
     }
 
-    // Markdown table
     if (trimmed.includes('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
       const headers = splitTableRow(trimmed);
       i += 2;
@@ -141,12 +137,12 @@ export const SafeMarkdown: React.FC<SafeMarkdownProps> = ({ content }) => {
         i += 1;
       }
       blocks.push(
-        <div key={`tbl-${i}`} className="my-2 overflow-x-auto rounded-lg border border-[#DCE3EE]">
+        <div key={`tbl-${i}`} className="my-2 overflow-x-auto rounded-xl border border-white/[0.08] bg-[#151E1A]">
           <table className="min-w-full border-collapse text-left text-xs">
-            <thead className="bg-[#F7F9FC] text-[#0B1F3A]">
+            <thead className="bg-[#1B2721] text-[#F1F3EF]">
               <tr>
                 {headers.map((h, idx) => (
-                  <th key={idx} className="border-b border-[#DCE3EE] px-2.5 py-1.5 font-semibold">
+                  <th key={idx} className="border-b border-white/[0.08] px-2.5 py-1.5 font-medium">
                     {renderInline(h, `th-${i}-${idx}`)}
                   </th>
                 ))}
@@ -154,9 +150,9 @@ export const SafeMarkdown: React.FC<SafeMarkdownProps> = ({ content }) => {
             </thead>
             <tbody>
               {rows.map((r, rIdx) => (
-                <tr key={rIdx} className="border-b border-[#DCE3EE]/60 last:border-b-0">
+                <tr key={rIdx} className="border-b border-white/[0.05] last:border-b-0">
                   {headers.map((_, cIdx) => (
-                    <td key={cIdx} className="px-2.5 py-1.5 text-[#0B1F3A]/90">
+                    <td key={cIdx} className="px-2.5 py-1.5 text-[#A5B1AB]">
                       {renderInline(r[cIdx] ?? '', `td-${i}-${rIdx}-${cIdx}`)}
                     </td>
                   ))}
@@ -169,7 +165,6 @@ export const SafeMarkdown: React.FC<SafeMarkdownProps> = ({ content }) => {
       continue;
     }
 
-    // Unordered bullet list
     if (/^\s*[-*•]\s+/.test(line)) {
       const items: string[] = [];
       while (i < lines.length && /^\s*[-*•]\s+/.test(lines[i])) {
@@ -177,7 +172,7 @@ export const SafeMarkdown: React.FC<SafeMarkdownProps> = ({ content }) => {
         i += 1;
       }
       blocks.push(
-        <ul key={`ul-${i}`} className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-[#0B1F3A]">
+        <ul key={`ul-${i}`} className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-[#A5B1AB]">
           {items.map((item, idx) => (
             <li key={idx}>{renderInline(item, `ul-${i}-${idx}`)}</li>
           ))}
@@ -186,7 +181,6 @@ export const SafeMarkdown: React.FC<SafeMarkdownProps> = ({ content }) => {
       continue;
     }
 
-    // Ordered numbered list
     if (/^\s*\d+\.\s+/.test(line)) {
       const items: string[] = [];
       while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
@@ -194,7 +188,7 @@ export const SafeMarkdown: React.FC<SafeMarkdownProps> = ({ content }) => {
         i += 1;
       }
       blocks.push(
-        <ol key={`ol-${i}`} className="list-decimal space-y-1 pl-5 text-sm leading-relaxed text-[#0B1F3A]">
+        <ol key={`ol-${i}`} className="list-decimal space-y-1 pl-5 text-sm leading-relaxed text-[#A5B1AB]">
           {items.map((item, idx) => (
             <li key={idx}>{renderInline(item, `ol-${i}-${idx}`)}</li>
           ))}
@@ -203,7 +197,6 @@ export const SafeMarkdown: React.FC<SafeMarkdownProps> = ({ content }) => {
       continue;
     }
 
-    // Regular paragraph (consume contiguous non-special lines)
     const paraLines: string[] = [trimmed];
     i += 1;
     while (i < lines.length) {
@@ -223,7 +216,7 @@ export const SafeMarkdown: React.FC<SafeMarkdownProps> = ({ content }) => {
       i += 1;
     }
     blocks.push(
-      <p key={`p-${i}`} className="text-sm leading-relaxed text-[#0B1F3A]">
+      <p key={`p-${i}`} className="text-sm leading-relaxed text-[#A5B1AB]">
         {renderInline(paraLines.join(' '), `p-${i}`)}
       </p>
     );
